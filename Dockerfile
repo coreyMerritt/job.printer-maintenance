@@ -6,9 +6,9 @@ COPY * ./
 
 RUN apk add \
   --no-cache \
-  # General / always
+  # General
   bash \
-  # Supports date rendering
+  # Supports better datetime rendering
   coreutils \
   # Scheduler for cups & printer tools
   cups \
@@ -16,6 +16,8 @@ RUN apk add \
   cups-filters \
   # Used to convert bitmap images to expected format
   imagemagick \
-  libwebp-tools
+  libwebp-tools \
+  # Allows "date" to utilize the TZ env var
+  tzdata
 
 CMD ["bash", "./printer-maintenance.sh"]
