@@ -2,6 +2,12 @@
 
 set -euo pipefail
 
+# Validate vars
+[[ -n "$PRINTER_ADDRESS" ]]
+[[ -n "$PRINTER_NAME" ]]
+[[ -d "$BITMAP_IMAGE_DIRECTORY" ]]
+[[ -d "$COMPLETED_BITMAP_IMAGE_DIRECTORY" ]]
+
 # Functions
 function info() {
   msg="$1"
@@ -67,3 +73,6 @@ while lpstat -o "$PRINTER_NAME" >/dev/null 2>&1 && [[ -n "$(lpstat -o "$PRINTER_
   sleep 1
 done
 info "Successfully printed: ${newest_file_path}"
+
+# Move the bitmap image into a directory so that it isn't printed again
+mv "$newest_file_path" "${COMPLETED_BITMAP_IMAGE_DIRECTORY}/"
