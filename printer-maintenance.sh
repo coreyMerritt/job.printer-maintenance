@@ -2,10 +2,6 @@
 
 set -euo pipefail
 
-# Variables
-printer_name="EPSON_ET_2760_Series"
-pic_dir="/mnt/Misc-Unknown/zz_meme_of_the_week"
-
 # Functions
 function info() {
   msg="$1"
@@ -15,11 +11,32 @@ function info() {
   echo -e "[$datetime] [${light_blue}INFO${white}]  $msg"
 }
 
+# Ensure root is recognized as a CUPS system/admin user
+echo "SystemGroup root" >> /etc/cups/cups-files.conf
+
+# Start a local CUPS scheduler
+info "Starting local CUPS scheduler..."
+mkdir -p /run/cups /var/log/cups /var/spool/cups/tmp
+echo "SystemGroup root" >> /etc/cups/cups-files.conf
+/usr/sbin/cupsd
+sleep 2  # give cupsd a moment to come up before we talk to it
+
+# Register the printer
+if ! lpstat -p "$PRINTER_NAME" >/dev/null 2>&1; then
+  info "Registering printer ${PRINTER_NAME} at ${PRINTER_ADDRESS}..."
+  lpadmin \
+    -p "$PRINTER_NAME" \
+    -E \
+    -v "ipps://${PRINTER_ADDRESS}:631/ipp/print" \
+    -P "./EPSON_ET_2760_Series.ppd"
+    
+fi
+
 # Find the newest file (glob, not ls-parsing - handles spaces/odd filenames safely)
-pic_files=("$pic_dir"/*)
+bitmap_image_files=("$BITMAP_IMAGE_DIRECTORY"/*)
 newest_file_path=""
 newest_mtime=0
-for f in "${pic_files[@]}"; do
+for f in "${bitmap_image_files[@]}"; do
   [[ -f "$f" ]] || continue
   mtime="$(stat -c %Y "$f")"
   if (( mtime > newest_mtime )); then
@@ -28,7 +45,7 @@ for f in "${pic_files[@]}"; do
   fi
 done
 if [[ -z "$newest_file_path" ]]; then
-  info "No files found in ${pic_dir}. Nothing to print."
+  info "No files found in ${BITMAP_IMAGE_DIRECTORY}. Nothing to print."
   exit 1
 fi
 
@@ -44,5 +61,9 @@ fi
 
 # Print
 info "Attempting to queue job on the printer..."
-lp -d "$printer_name" "$printable_path"
+lp -d "$PRINTER_NAME" "$printable_path"
+while lpstat -o "$PRINTER_NAME" >/dev/null 2>&1 && [[ -n "$(lpstat -o "$PRINTER_NAME")" ]]; do
+  info "Waiting for print job to complete..."
+  sleep 1
+done
 info "Successfully printed: ${newest_file_path}"
